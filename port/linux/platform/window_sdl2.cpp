@@ -35,6 +35,9 @@
 #include <vector>
 
 #include "skeleton/skeleton.h"
+#ifdef GTASA_PORT_TOUCH
+#include "../touch/touch_sdl2.h"
+#endif
 
 namespace {
 
@@ -495,6 +498,9 @@ bool PortWindowInitialise()
     eventThread = pthread_self();
     pumpTrace = getenv("GTASA_PORT_TRACE") != NULL;
     StartTestPads();
+#ifdef GTASA_PORT_TOUCH
+    PortTouchInit();
+#endif
     // the game reads keys, not text (osw.cpp has no WM_CHAR): no input method in between
     SDL_StopTextInput();
     if (getenv("GTASA_PORT_TRACE")) {
@@ -1023,6 +1029,13 @@ bool PortWindowPollEvent(PortEvent *event)
     ReadTestPad();
     SDL_Event sdl;
     while (SDL_PollEvent(&sdl)) {
+#ifdef GTASA_PORT_TOUCH
+        if (PortTouchEvent(sdl))
+            continue;
+        // Android's back button is Esc
+        if ((sdl.type == SDL_KEYDOWN || sdl.type == SDL_KEYUP) && sdl.key.keysym.sym == SDLK_AC_BACK)
+            sdl.key.keysym.sym = SDLK_ESCAPE;
+#endif
         memset(event, 0, sizeof(*event));
         switch (sdl.type) {
         case SDL_QUIT:
@@ -1163,6 +1176,9 @@ void PortWindowSetRelativeMouse(bool relative)
 void PortWindowHoldMouse(bool hold)
 {
     relativeForPlay = hold;
+#ifdef GTASA_PORT_TOUCH
+    PortTouchSetPlaying(hold);
+#endif
     UpdateRelativeMouse();
 }
 
@@ -1340,6 +1356,9 @@ void PortWindowSwap(bool vsync)
         else if (getenv("GTASA_PORT_TRACE"))
             fprintf(stderr, "SDL2: swap interval %d\n", interval);
     }
+#ifdef GTASA_PORT_TOUCH
+    PortTouchDraw(window);
+#endif
     // the first swaps' errors (#4745): a surface that never shows (eglSwapBuffers failing on a window system its EGL
     // platform isn't) is a black window, said here once
     static int checkedSwaps;
