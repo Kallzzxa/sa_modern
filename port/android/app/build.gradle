@@ -1,0 +1,21 @@
+// The APK around the libraries CMake built (app/src/main/jniLibs): no native build here
+apply plugin: 'com.android.application'
+
+android {
+    namespace "org.gtasa.modern"
+    compileSdkVersion 34
+    defaultConfig {
+        applicationId "org.gtasa.modern"
+        minSdkVersion 24
+        targetSdkVersion 34
+        versionCode 1
+        versionName "0.1"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lintOptions {
+        abortOnError false
+    }
+}

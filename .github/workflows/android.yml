@@ -1,0 +1,43 @@
+name: android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android-touch-controls]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "platforms;android-34" >/dev/null
+      - name: Build
+        run: |
+          set -o pipefail
+          ANDROID_NDK="$ANDROID_HOME/ndk/27.2.12479018" port/android/build.sh 2>&1 | tee build.log
+      - name: Errors
+        if: failure()
+        run: |
+          { echo '```'; grep -E -A3 'error:|CMake Error|FAILED:|What went wrong' build.log | head -80; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: sa-modern-apk
+          path: build/android/sa-modern.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log

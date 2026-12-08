@@ -1818,7 +1818,7 @@ static void CrashHandler(int signal)
     _exit(128 + signal);
 }
 
-#if !defined(__APPLE__)  // Mach-O has no __executable_start: macOS keeps libSystem's handler
+#if !defined(__APPLE__) && !defined(__ANDROID__)  // Mach-O has no __executable_start: macOS keeps libSystem's handler
 // a hardened toolchain's stack protector names the function whose frame was overrun, which glibc's doesn't
 extern "C" char __executable_start;
 extern "C" void __stack_chk_fail(void)
@@ -1832,7 +1832,11 @@ extern "C" void __stack_chk_fail(void)
 }
 #endif
 
+#ifdef __ANDROID__
+extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char **argv)
+#else
 int main(int argc, char **argv)
+#endif
 {
     bool8 firstRun = true;
     RwV2d pos;

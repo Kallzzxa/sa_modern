@@ -710,7 +710,11 @@ BOOL WINAPI TerminateThread(HANDLE object, DWORD)
         return FALSE;
     // a detached thread's id means nothing once it has ended; while `finished` is false under the lock it hasn't
     pthread_mutex_lock(&thread->lock);
+#ifdef __ANDROID__
+    BOOL cancelled = FALSE;  // bionic has no pthread_cancel
+#else
     BOOL cancelled = thread->started && !thread->finished && pthread_cancel(thread->thread) == 0;
+#endif
     pthread_mutex_unlock(&thread->lock);
     return cancelled;
 }

@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)  // Android: ART uses SIGQUIT, bionic has no backtrace()
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
