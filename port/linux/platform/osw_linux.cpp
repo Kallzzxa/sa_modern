@@ -562,6 +562,9 @@ const struct
 #if defined(__APPLE__)
     // macOS: Metal's (#4680); it has no GL ES, and Vulkan only through MoltenVK
     {"metal", "Metal"},
+#elif defined(__ANDROID__)
+    // Android: GL ES 2 only, so the desktop start-up selection dialog is skipped
+    {"gles2", "OpenGL"},
 #else
     {"gles2", "OpenGL"},
     {"vulkan", "Vulkan"},
@@ -619,6 +622,11 @@ void ListDialogModes(PortSelectionDialog *dialog)
         if (modes[i].width == 800 && modes[i].height == 600 && dialog->mode == 0)
             dialog->mode = i;
     }
+#if defined(__ANDROID__)
+    // Fill the phone's screen on first start rather than 800x600 4:3
+    if (dialog->numModes > 0)
+        dialog->mode = dialog->numModes - 1;
+#endif
     const int saved = SavedVideoMode(modes, dialog->numModes);
     if (saved >= 0)
         dialog->mode = saved;
@@ -1902,6 +1910,21 @@ int main(int argc, char **argv)
     // the window class's WM_SETCURSOR: no system cursor over the window (the menus draw their own)
     PortWindowShowCursor(false);
 
+#if defined(__ANDROID__)
+    // On Android without a saved gta_sa.set yet, default to Joypad mode + widescreen so touch controls work at once
+    {
+        CFileMgr::SetDirMyDocuments();
+        s_native existingSettings = CFileMgr::OpenFile("gta_sa.set", "rb");
+        if (existingSettings) {
+            CFileMgr::CloseFile(existingSettings);
+        } else {
+            FrontEndMenuManager.m_ControlMethod = CONTROL_METHOD_JOYPAD;
+            CCamera::m_bUseMouse3rdPerson = false;
+            FrontEndMenuManager.m_PrefsUseWideScreen = true;
+        }
+        CFileMgr::SetDir("");
+    }
+#endif
     ControlsManager.MakeControllerActionsBlank();
     ControlsManager.InitDefaultControlConfiguration();
     if (SUCCEEDED(unused_DiCreate8())) {

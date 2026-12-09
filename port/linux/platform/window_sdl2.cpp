@@ -60,6 +60,7 @@ SDL_MetalView metalView;
 SDL_GLContext context;
 bool windowFullScreen;
 int wheelSinceRead;
+Uint32 mouseButtonsLatched;
 int gameWidth, gameHeight;  // the video mode's, which the renderer scales to the window
 // SDL's relative mode, asked for by DirectInput's exclusive mouse (PortWindowSetRelativeMouse) or by the game's play
 // (PortWindowHoldMouse, #5357), and whether it's on; the game's last warp while it was (in the window's coordinates,
@@ -583,6 +584,7 @@ int PortWindowGetVideoModes(PortVideoMode *modes, int maxModes)
     for (unsigned i = 0; i < sizeof(standardSizes) / sizeof(standardSizes[0]); i++)
         if (standardSizes[i][0] <= desktop.w && standardSizes[i][1] <= desktop.h)
             AddMode(modes, count, maxModes, standardSizes[i][0], standardSizes[i][1], desktop.refresh_rate);
+    AddMode(modes, count, maxModes, desktop.w, desktop.h, desktop.refresh_rate);
     if (getenv("GTASA_PORT_TRACE")) {
         fprintf(stderr, "SDL2: desktop %dx%d, %d display modes; the game's:", desktop.w, desktop.h, total);
         for (int i = 0; i < count; i++)
@@ -1083,6 +1085,10 @@ bool PortWindowPollEvent(PortEvent *event)
             }
             return true;
         }
+        case SDL_MOUSEBUTTONDOWN:
+            // Latch quick taps (down + up within one frame) so the menu still sees the click
+            mouseButtonsLatched |= SDL_BUTTON(sdl.button.button);
+            break;
         case SDL_MOUSEWHEEL:
             // DirectInput's lZ is in WHEEL_DELTA units (120 a notch), and turns as the wheel does: positive away from the
             // player. Under the system's "natural" scrolling (macOS's default, and a Wayland compositor's setting) SDL
@@ -1184,7 +1190,8 @@ void PortWindowHoldMouse(bool hold)
 
 void PortWindowGetMouseState(PortMouseState *state)
 {
-    Uint32 buttons = SDL_GetRelativeMouseState(&state->dx, &state->dy);
+    Uint32 buttons = SDL_GetRelativeMouseState(&state->dx, &state->dy) | mouseButtonsLatched;
+    mouseButtonsLatched = 0;
     state->wheel = wheelSinceRead;
     wheelSinceRead = 0;
     memset(state->buttons, 0, sizeof(state->buttons));

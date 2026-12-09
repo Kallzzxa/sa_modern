@@ -19,9 +19,22 @@ int width, height;
 
 void Apply()  // with the lock held
 {
+    touch::Pad pad = controls.State();
+    // PC pauses only on Esc (JOYBUTTON_TWELVE is ignored on pad 0), so forward the II button as Escape
+    static bool startHeld = false;
+    bool startNow = pad.button[touch::START];
+    if (startNow != startHeld) {
+        startHeld = startNow;
+        SDL_Event esc;
+        SDL_memset(&esc, 0, sizeof(esc));
+        esc.type = startNow ? SDL_KEYDOWN : SDL_KEYUP;
+        esc.key.state = startNow ? SDL_PRESSED : SDL_RELEASED;
+        esc.key.keysym.sym = SDLK_ESCAPE;
+        esc.key.keysym.scancode = SDL_SCANCODE_ESCAPE;
+        SDL_PushEvent(&esc);
+    }
     if (!joystick)
         return;
-    touch::Pad pad = controls.State();
     for (int i = 0; i < touch::NUM_BUTTONS; i++)
         SDL_JoystickSetVirtualButton(joystick, i, pad.button[i]);
     for (int i = 0; i < touch::NUM_AXES; i++)
@@ -68,6 +81,7 @@ void PortTouchInit()
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
+    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
     SDL_VirtualJoystickDesc desc;
     SDL_memset(&desc, 0, sizeof(desc));
     desc.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
@@ -154,17 +168,21 @@ void PortTouchDraw(SDL_Window *window)
     attributes[1].Save(1);
 
     static GLuint ours, vbo;
-    if (!ours) {
+    if (!ours || !glIsProgram(ours)) {
         ours = glCreateProgram();
-        glAttachShader(ours, Compile(GL_VERTEX_SHADER,
-                                     "attribute vec2 p; attribute vec4 c; uniform vec2 s; varying mediump vec4 v;"
-                                     "void main() { v = c; gl_Position = vec4(p.x / s.x * 2.0 - 1.0,"
-                                     " 1.0 - p.y / s.y * 2.0, 0.0, 1.0); }"));
-        glAttachShader(ours, Compile(GL_FRAGMENT_SHADER,
-                                     "varying mediump vec4 v; void main() { gl_FragColor = v; }"));
+        GLuint vs = Compile(GL_VERTEX_SHADER,
+                            "attribute vec2 p; attribute vec4 c; uniform vec2 s; varying mediump vec4 v;"
+                            "void main() { v = c; gl_Position = vec4(p.x / s.x * 2.0 - 1.0,"
+                            " 1.0 - p.y / s.y * 2.0, 0.0, 1.0); }");
+        GLuint fs = Compile(GL_FRAGMENT_SHADER,
+                            "varying mediump vec4 v; void main() { gl_FragColor = v; }");
+        glAttachShader(ours, vs);
+        glAttachShader(ours, fs);
         glBindAttribLocation(ours, 0, "p");
         glBindAttribLocation(ours, 1, "c");
         glLinkProgram(ours);
+        glDeleteShader(vs);
+        glDeleteShader(fs);
         glGenBuffers(1, &vbo);
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);

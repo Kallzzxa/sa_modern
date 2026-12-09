@@ -10,6 +10,7 @@ import android.os.Environment;
 import android.provider.Settings;
 import android.system.Os;
 import android.system.OsConstants;
+import android.view.WindowManager;
 import android.widget.Toast;
 
 import org.libsdl.app.SDLActivity;
@@ -35,6 +36,11 @@ public class GtaActivity extends SDLActivity {
         if (allowed)
             prepare();
         super.onCreate(state);
+        if (Build.VERSION.SDK_INT >= 28 && getWindow() != null) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
         if (!allowed) {
             Toast.makeText(this, "Beri izin akses file, lalu buka lagi", Toast.LENGTH_LONG).show();
             if (Build.VERSION.SDK_INT >= 30)
@@ -58,6 +64,7 @@ public class GtaActivity extends SDLActivity {
             FileDescriptor log = Os.open(new File(folder(), "log.txt").getPath(),
                     OsConstants.O_WRONLY | OsConstants.O_CREAT | OsConstants.O_TRUNC, 0644);
             Os.dup2(log, 2);
+            Os.close(log);
         } catch (Exception e) {
             android.util.Log.e("GtaActivity", "setup", e);
         }
@@ -65,7 +72,7 @@ public class GtaActivity extends SDLActivity {
 
     @Override
     protected String[] getLibraries() {
-        return new String[] {"SDL2", "main"};
+        return new String[] {"c++_shared", "openal", "SDL2", "main"};
     }
 
     @Override

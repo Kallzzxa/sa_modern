@@ -41,8 +41,9 @@ if(APPLE)
 endif()
 if(ANDROID)
   set(GTASA_PORT_ARCH "aarch64" CACHE STRING "Android: arm64-v8a only")
+else()
+  set(GTASA_PORT_ARCH "i386" CACHE STRING "The target: i386, x86_64 or aarch64")
 endif()
-set(GTASA_PORT_ARCH "i386" CACHE STRING "The target: i386, x86_64 or aarch64")
 set_property(CACHE GTASA_PORT_ARCH PROPERTY STRINGS i386 x86_64 aarch64)
 if(GTASA_PORT_ARCH STREQUAL "i386")
   # SSE2 for float maths: the same results as x86-64 and arm64 (no x87 extended precision)
@@ -658,19 +659,21 @@ add_library(gtasa_survey OBJECT EXCLUDE_FROM_ALL ${SURVEY_SOURCES})
 target_link_libraries(gtasa_survey PRIVATE gtasa_port_flags)
 
 # The Win32 shim's own test (ctest --test-dir build/linux): its file calls on a handle that isn't an open file fail
-# as on Windows (#4758)
-enable_testing()
-add_executable(win32_handles_test tests/win32_handles.cpp platform/win32.cpp)
-target_link_libraries(win32_handles_test PRIVATE gtasa_port_flags pthread)
-add_test(NAME win32_handles COMMAND win32_handles_test)
+# as on Windows (#4758). Host builds only: Android runs no host tests and has no separate libpthread.
+if(NOT ANDROID)
+  enable_testing()
+  add_executable(win32_handles_test tests/win32_handles.cpp platform/win32.cpp)
+  target_link_libraries(win32_handles_test PRIVATE gtasa_port_flags pthread)
+  add_test(NAME win32_handles COMMAND win32_handles_test)
 
-# The skin pipeline's reinstance (#4848): skinmbr.cpp as it is, its calls stubbed in the test, which locks an instanced
-# 4-weight skinned geometry and checks the array drawn after the reinstance holds the same vertex bytes
-if(TARGET gtasa_renderer AND GLESV2_FOUND)
-  add_executable(skin_reinstance_test tests/skin_reinstance.cpp
-                 ${RENDERER_DIR}/RWMBR/SDK/plugin/skin2/mbr/skinmbr.cpp)
-  set_property(SOURCE tests/skin_reinstance.cpp PROPERTY COMPILE_OPTIONS "-std=gnu++11;-w")
-  target_link_libraries(skin_reinstance_test PRIVATE gtasa_port_flags PkgConfig::GLESV2)
-  target_include_directories(skin_reinstance_test PRIVATE ${RENDERER_DIR} ${ROOT}/src/Game ${ROOT}/src/RenderWare)
-  add_test(NAME skin_reinstance COMMAND skin_reinstance_test)
+  # The skin pipeline's reinstance (#4848): skinmbr.cpp as it is, its calls stubbed in the test, which locks an instanced
+  # 4-weight skinned geometry and checks the array drawn after the reinstance holds the same vertex bytes
+  if(TARGET gtasa_renderer AND GLESV2_FOUND)
+    add_executable(skin_reinstance_test tests/skin_reinstance.cpp
+                   ${RENDERER_DIR}/RWMBR/SDK/plugin/skin2/mbr/skinmbr.cpp)
+    set_property(SOURCE tests/skin_reinstance.cpp PROPERTY COMPILE_OPTIONS "-std=gnu++11;-w")
+    target_link_libraries(skin_reinstance_test PRIVATE gtasa_port_flags PkgConfig::GLESV2)
+    target_include_directories(skin_reinstance_test PRIVATE ${RENDERER_DIR} ${ROOT}/src/Game ${ROOT}/src/RenderWare)
+    add_test(NAME skin_reinstance COMMAND skin_reinstance_test)
+  endif()
 endif()
